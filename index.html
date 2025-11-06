@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Happy Birthday To Dad</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #ffe6f0;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', sans-serif;
+      flex-direction: column;
+    }
+
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 0;
+    }
+
+    .heart-wrapper {
+      position: relative;
+      width: 400px;
+      height: 400px;
+      cursor: pointer;
+      z-index: 1;
+      display: none;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.5s ease;
+    }
+
+    .message {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: white;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      z-index: 2;
+    }
+
+    .message h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .message p {
+      margin: 5px 0 0;
+      font-size: 18px;
+    }
+
+    .open svg {
+      transform: scale(1.1);
+    }
+
+    .open .message {
+      opacity: 1;
+    }
+
+    #game-container {
+      text-align: center;
+      z-index: 3;
+    }
+
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+
+    .card {
+      width: 100px;
+      height: 100px;
+      background: #fff;
+      border: 2px solid #ccc;
+      font-size: 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    #timer {
+      font-size: 20px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="fireworks"></canvas>
+
+  <div id="game-container">
+    <h2>Match the Pairs!</h2>
+    <div id="timer">Time left: 60s</div>
+    <div id="cards"></div>
+  </div>
+
+  <div class="heart-wrapper" onclick="toggleHeart(this)">
+    <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+      <path fill="red" d="M256 464c-12-8-208-121-208-272C48 104 104 48 176 48c48 0 88 28 104 72 16-44 56-72 104-72 72 0 128 56 128 144 0 151-196 264-208 272z"/>
+    </svg>
+    <div class="message">
+      <h1>Happy Birthday To Dad</h1>
+      <p>November 8th 1983 - November 8th 2025</p>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('fireworks');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function createFirework(x, y) {
+      for (let i = 0; i < 80; i++) {
+        particles.push({
+          x: x,
+          y: y,
+          radius: Math.random() * 4 + 2,
+          color: `hsl(${Math.random() * 360}, 100%, 60%)`,
+          angle: Math.random() * 2 * Math.PI,
+          speed: Math.random() * 6 + 4,
+          alpha: 1,
+          decay: Math.random() * 0.01 + 0.01
+        });
+      }
+    }
+
+    function animateFireworks() {
+      ctx.fillStyle = 'rgba(255, 230, 240, 0.2)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      particles.forEach((p, i) => {
+        p.x += Math.cos(p.angle) * p.speed;
+        p.y += Math.sin(p.angle) * p.speed;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, 2 * Math.PI);
+          ctx.fillStyle = `rgba(${hexToRgb(p.color)}, ${p.alpha})`;
+          ctx.fill();
+        }
+      });
+
+      requestAnimationFrame(animateFireworks);
+    }
+
+    function hexToRgb(hsl) {
+      const temp = document.createElement("div");
+      temp.style.color = hsl;
+      document.body.appendChild(temp);
+      const rgb = getComputedStyle(temp).color;
+      document.body.removeChild(temp);
+      return rgb.match(/\d+/g).slice(0, 3).join(",");
+    }
+
+    function toggleHeart(element) {
+      element.classList.toggle('open');
+      const rect = element.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      createFirework(x, y);
+    }
+
+    animateFireworks();
+
+    // Puzzle Game Logic
+    let symbols = ['🎂', '🎉', '🎈'];
+    let deck = [...symbols, ...symbols].sort(() => 0.5 - Math.random());
+    let firstCard = null;
+    let matched = 0;
+    let timeLeft = 60;
+    let timerInterval;
+
+    const cardsContainer = document.getElementById('cards');
+    const timerDisplay = document.getElementById('timer');
+    const heartWrapper = document.querySelector('.heart-wrapper');
+
+    deck.forEach((symbol, index) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.symbol = symbol;
+      card.dataset.index = index;
+      card.textContent = '?';
+      card.onclick = () => flipCard(card);
+      cardsContainer.appendChild(card);
+    });
+
+    function flipCard(card) {
+      if (card.textContent !== '?') return;
+      card.textContent = card.dataset.symbol;
+
+      if (!firstCard) {
+        firstCard = card;
+      } else {
+        if (firstCard.dataset.symbol === card.dataset.symbol && firstCard.dataset.index !== card.dataset.index) {
+          matched += 1;
+          firstCard = null;
+          if (matched === symbols.length) endGame(true);
+        } else {
+          setTimeout(() => {
+            card.textContent = '?';
+            firstCard.textContent = '?';
+            firstCard = null;
+          }, 800);
+        }
+      }
+    }
+
+    function startTimer() {
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timerDisplay.textContent = `Time left: ${timeLeft}s`;
+        if (timeLeft <= 0) endGame(false);
+      }, 1000);
+    }
+
+    function endGame(won) {
+      clearInterval(timerInterval);
+      document.getElementById('game-container').style.display = 'none';
+      if (won) {
+        heartWrapper.style.display = 'block';
+        toggleHeart(heartWrapper);
+      } else {
+        alert('Time’s up! Try again.');
+        location.reload();
+      }
+    }
+
+    heartWrapper.style.display = 'none';
+    startTimer();
+  </script>
+</body>
+</html>
